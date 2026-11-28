@@ -14,7 +14,7 @@ import os
 from pathlib import Path
 
 REPO = "datalab-to/indra-ocr"
-REVISION = "d7c839c892bfe4b8993373db64c62f154d05d70b"
+REVISION = "a04fa100e778192aa54d040a983983c6d3ee4ce5"
 
 
 def shipped_dir() -> Path:

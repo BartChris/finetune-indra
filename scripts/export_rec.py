@@ -95,6 +95,14 @@ def main() -> int:
         model = torch.load(args.model, weights_only=False).cpu().eval()
     proto = onnx.load(str(MODEL_DIR / "rec.onnx"))
     n = patch_weights(model, proto.graph)
+    n_cls = next(
+        t.dims[0] for t in proto.graph.initializer
+        if t.name == "rec.head.weight"
+    )
+
+    for output in proto.graph.output:
+        if output.name == "logits":
+            output.type.tensor_type.shape.dim[2].dim_value = n_cls
     onnx.checker.check_model(proto)
     onnx.save(proto, str(args.out / "rec.onnx"))
 
@@ -104,11 +112,13 @@ def main() -> int:
     rng = np.random.default_rng(0)
     for widths in ([1200, 640, 96, 88], [304, 2048], [64]):
         wm = max(widths)
-        x = (rng.random((len(widths), 1, 32, wm)) > 0.85).astype(np.float32)
+        x = (rng.random((len(widths), 1, 96, wm)) > 0.85).astype(np.float32)
         for k, w in enumerate(widths):
             x[k, 0, :, w:] = 0
         w_arr = np.array(widths, np.int64)
-        ids_o, _, len_o = sess.run(None, {"x": x, "widths": w_arr})
+        ids_o, len_o = sess.run(
+            ["ids", "lengths"], {"x": x, "widths": w_arr}
+        )
         with torch.no_grad():
             ids_pt = model(torch.from_numpy(x), torch.from_numpy(w_arr)).argmax(-1).numpy()
         for k in range(len(widths)):
@@ -117,8 +127,11 @@ def main() -> int:
     print(f"patched {n} parameter tensors into Datalab's graph; ids match the module at 7 widths")
 
     for f in MODEL_DIR.iterdir():
-        if f.name not in ("rec.onnx", "meta.json"):
-            shutil.copy2(f, args.out / f.name)
+        if f.name not in ("rec.onnx", "rec_int8.onnx", "meta.json"):
+            if f.is_dir():
+                shutil.copytree(f, args.out / f.name, dirs_exist_ok=True)
+            else:
+                shutil.copy2(f, args.out / f.name)
     meta = json.loads((MODEL_DIR / "meta.json").read_text())
     if args.vocab:
         meta["vocab"] = args.vocab.read_text()

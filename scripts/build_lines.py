@@ -100,7 +100,12 @@ def main() -> int:
                 crop_box, hit = detector_box(box, det)
                 matched += hit
                 heights.append((crop_box[3] - crop_box[1]) / max(1.0, box[3] - box[1]))
-                crops.append(crop_line(gray, crop_box))
+                crops.append(crop_line(
+                    gray,
+                    crop_box,
+                    height=ocr.height,
+                    window=ocr.window,
+                ))
                 labels.append(text)
                 pages.append(p)
             if (p + 1) % 200 == 0:
@@ -108,8 +113,13 @@ def main() -> int:
         widths = np.array([c.shape[1] for c in crops], np.int32)
         # One flat uint8 array (ink map x255) + offsets: compact, and loads in seconds.
         flat = np.concatenate([(c * 255).round().astype(np.uint8).ravel() for c in crops])
-        np.savez_compressed(args.out / f"{split}.npz", flat=flat, widths=widths,
-                            pages=np.array(pages, np.int32))
+        np.savez_compressed(
+            args.out / f"{split}.npz",
+            flat=flat,
+            widths=widths,
+            pages=np.array(pages, np.int32),
+            height=ocr.height * ocr.window,
+        )
         (args.out / f"{split}-labels.json").write_text(json.dumps(labels, ensure_ascii=False))
         msg = f"{split}: {len(rows)} pages -> {len(labels):,} lines, median width {int(np.median(widths))}px"
         msg += (f" | {matched / max(1, len(labels)):.0%} cropped from a matched detector box,"

@@ -56,9 +56,15 @@ def load_lines(d: Path, split: str):
     z = np.load(d / f"{split}.npz")
     labels = json.loads((d / f"{split}-labels.json").read_text())
     widths = z["widths"].astype(np.int64)
-    offs = np.concatenate([[0], np.cumsum(widths * 32)])
+    height = int(z["height"])
+
+    offs = np.concatenate([[0], np.cumsum(widths * height)])
     flat = z["flat"]
-    crops = [flat[offs[i]:offs[i + 1]].reshape(32, widths[i]) for i in range(len(widths))]
+
+    crops = [
+        flat[offs[i]:offs[i + 1]].reshape(height, widths[i])
+        for i in range(len(widths))
+    ]
     return crops, labels, widths
 
 
@@ -124,10 +130,14 @@ def evaluate(model, crops, labels, widths, vocab, device, batch=64) -> dict:
 
 
 def pad(crops, idx, widths):
-    wm = int(math.ceil(max(int(widths[j]) for j in idx) / 8) * 8)
-    x = np.zeros((len(idx), 1, 32, wm), np.float32)
+    height = crops[idx[0]].shape[0]
+    wm = max(32, int(math.ceil(max(int(widths[j]) for j in idx) / 8) * 8))
+
+    x = np.zeros((len(idx), 1, height, wm), np.float32)
+
     for k, j in enumerate(idx):
-        x[k, 0, :, : widths[j]] = crops[j] / 255.0
+        x[k, 0, :, :widths[j]] = crops[j] / 255.0
+
     return torch.from_numpy(x), torch.from_numpy(widths[idx].astype(np.int64))
 
 

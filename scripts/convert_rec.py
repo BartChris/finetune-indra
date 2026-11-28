@@ -36,7 +36,8 @@ from indra_ocr.rec_preproc import pad_batch, width_batches
 from indra_ocr.vocab import Vocab
 
 from shipped import MODEL_DIR  # noqa: E402  (pinned revision; see shipped.py)
-LOGITS = "/rec/Transpose_output_0"
+#LOGITS = "/rec/Transpose_output_0"
+LOGITS = "logits"
 
 
 def patch_clips(m: onnx.ModelProto) -> int:
@@ -130,10 +131,18 @@ def main() -> int:
             boxes = ocr.detect(gray)
             if not len(boxes):
                 continue
-            crops = crop_lines(gray, boxes[:, :4], 32, getattr(ocr, "mask", None))
+            crops = crop_lines(
+                gray,
+                boxes[:, :4],
+                ocr.height,
+                window=ocr.window,
+            )
             for idx in width_batches([c.shape[1] for c in crops], 64):
                 arr, widths = pad_batch([crops[j] for j in idx])
-                ids_ref, _, lengths = full.run(None, {"x": arr, "widths": widths})
+                ids_ref, lengths = full.run(
+                    ["ids", "lengths"],
+                    {"x": arr, "widths": widths},
+                )
                 logits_ref = part.run(None, {"x": arr, "widths": widths})[0]
                 with torch.no_grad():
                     logits_pt = model(torch.from_numpy(arr), torch.from_numpy(widths)).numpy()

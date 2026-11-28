@@ -15,7 +15,7 @@ dependencies = [
     "onnx2torch==1.5.15",
     "onnxruntime==1.31.0",
     # The pipeline itself: detector, reading order, crop rule, vocabulary.
-    "indra-ocr==0.3.1",
+    "indra-ocr==1.2.0",
     # C++ Levenshtein for CER; pure Python is ~3 s per page pair.
     "rapidfuzz>=3.9",
     "numpy>=2",
